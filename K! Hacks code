@@ -1,0 +1,283 @@
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+#define MAX 100
+
+struct FDR {
+    char fdrNo[30];
+    char institution[50];
+    char bank[50];
+    char reference[30];
+    float amount;
+    int day, month, year;
+    int status;
+};
+
+struct FDR records[MAX];
+int count = 0;
+
+// Get remaining days until maturity
+int remainingDays(int day, int month, int year) {
+    struct tm maturity = {0};
+    struct tm current = {0};
+
+    maturity.tm_mday = day;
+    maturity.tm_mon = month - 1;
+    maturity.tm_year = year - 1900;
+
+    time_t now = time(NULL);
+    current = *localtime(&now);
+
+    current.tm_hour = 0;
+    current.tm_min = 0;
+    current.tm_sec = 0;
+
+    time_t future = mktime(&maturity);
+    time_t today = mktime(&current);
+
+    return (int)(difftime(future, today) / 86400);
+}
+
+// Add a new FDR
+void addFDR() {
+    if (count >= MAX) {
+        printf("\nStorage is full!\n");
+        return;
+    }
+
+    struct FDR newFDR;
+
+    printf("\nEnter FDR Number: ");
+    scanf(" %29s", newFDR.fdrNo);
+
+    // Check duplicate FDR
+    for (int i = 0; i < count; i++) {
+        if (strcmp(records[i].fdrNo, newFDR.fdrNo) == 0) {
+            printf("\nDuplicate FDR number!\n");
+            return;
+        }
+    }
+
+    printf("Enter Institution Name: ");
+    scanf(" %49[^\n]", newFDR.institution);
+
+    printf("Enter Bank Name: ");
+    scanf(" %49[^\n]", newFDR.bank);
+
+    printf("Enter Amount: ");
+    scanf("%f", &newFDR.amount);
+
+    if (newFDR.amount <= 0) {
+        printf("Invalid amount!\n");
+        return;
+    }
+
+    printf("Enter Reference ID: ");
+    scanf(" %29s", newFDR.reference);
+
+    printf("Enter Maturity Date (DD MM YYYY): ");
+    scanf("%d %d %d",
+          &newFDR.day,
+          &newFDR.month,
+          &newFDR.year);
+
+    if (newFDR.month < 1 || newFDR.month > 12 ||
+        newFDR.day < 1 || newFDR.day > 31 ||
+        newFDR.year < 1900) {
+        printf("Invalid date!\n");
+        return;
+    }
+
+    printf("Select Status:\n");
+    printf("1. Pending\n");
+    printf("2. Submitted\n");
+    printf("3. Bank Confirmed\n");
+    printf("Enter choice: ");
+    scanf("%d", &newFDR.status);
+
+    if (newFDR.status < 1 || newFDR.status > 3) {
+        printf("Invalid status!\n");
+        return;
+    }
+
+    records[count] = newFDR;
+    count++;
+
+    printf("\nFDR added successfully!\n");
+}
+
+// Display all FDR records
+void viewFDR() {
+    if (count == 0) {
+        printf("\nNo FDR records available.\n");
+        return;
+    }
+
+    printf("\n========== FDR RECORDS ==========\n");
+
+    for (int i = 0; i < count; i++) {
+        printf("\nFDR Number: %s", records[i].fdrNo);
+        printf("\nInstitution: %s", records[i].institution);
+        printf("\nBank: %s", records[i].bank);
+        printf("\nAmount: Rs. %.2f", records[i].amount);
+
+        printf("\nMaturity Date: %02d-%02d-%04d",
+               records[i].day,
+               records[i].month,
+               records[i].year);
+
+        printf("\nReference ID: %s", records[i].reference);
+
+        printf("\nStatus: ");
+
+        if (records[i].status == 1)
+            printf("Pending");
+        else if (records[i].status == 2)
+            printf("Submitted");
+        else
+            printf("Bank Confirmed");
+
+        printf("\n");
+    }
+}
+
+// Search FDR record
+void searchFDR() {
+    char searchNo[30];
+    int found = 0;
+
+    printf("\nEnter FDR Number to search: ");
+    scanf(" %29s", searchNo);
+
+    for (int i = 0; i < count; i++) {
+        if (strcmp(records[i].fdrNo, searchNo) == 0) {
+
+            printf("\nFDR Record Found!\n");
+            printf("Institution: %s\n", records[i].institution);
+            printf("Bank: %s\n", records[i].bank);
+            printf("Amount: Rs. %.2f\n", records[i].amount);
+            printf("Reference ID: %s\n", records[i].reference);
+
+            found = 1;
+            break;
+        }
+    }
+
+    if (!found)
+        printf("\nFDR Record Not Found!\n");
+}
+
+// Check maturity and expiry
+void maturityAlerts() {
+    printf("\n========== MATURITY ALERTS ==========\n");
+
+    for (int i = 0; i < count; i++) {
+
+        int days = remainingDays(
+            records[i].day,
+            records[i].month,
+            records[i].year
+        );
+
+        printf("\nFDR: %s", records[i].fdrNo);
+
+        if (days < 0)
+            printf(" - Matured\n");
+        else if (days <= 30)
+            printf(" - Expiring Soon (%d days)\n", days);
+        else
+            printf(" - Active (%d days remaining)\n", days);
+    }
+}
+
+// Dashboard statistics
+void dashboard() {
+    int active = 0;
+    int pending = 0;
+    int expiring = 0;
+    int matured = 0;
+
+    for (int i = 0; i < count; i++) {
+
+        int days = remainingDays(
+            records[i].day,
+            records[i].month,
+            records[i].year
+        );
+
+        if (days < 0)
+            matured++;
+
+        else if (days <= 30)
+            expiring++;
+
+        if (records[i].status == 1 ||
+            records[i].status == 2)
+            pending++;
+
+        if (records[i].status == 3 && days >= 0)
+            active++;
+    }
+
+    printf("\n========== SMARTFDR DASHBOARD ==========\n");
+
+    printf("Total FDRs       : %d\n", count);
+    printf("Active FDRs      : %d\n", active);
+    printf("Expiring FDRs    : %d\n", expiring);
+    printf("Pending Reviews  : %d\n", pending);
+    printf("Matured FDRs     : %d\n", matured);
+}
+
+// Main function
+int main() {
+    int choice;
+
+    do {
+        printf("\n\n================================");
+        printf("\n       SMARTFDR PORTAL");
+        printf("\n================================");
+        printf("\n1. Add New FDR");
+        printf("\n2. View All FDR Records");
+        printf("\n3. Search FDR");
+        printf("\n4. Maturity Alerts");
+        printf("\n5. Dashboard");
+        printf("\n6. Exit");
+
+        printf("\nEnter your choice: ");
+        scanf("%d", &choice);
+
+        switch (choice) {
+
+            case 1:
+                addFDR();
+                break;
+
+            case 2:
+                viewFDR();
+                break;
+
+            case 3:
+                searchFDR();
+                break;
+
+            case 4:
+                maturityAlerts();
+                break;
+
+            case 5:
+                dashboard();
+                break;
+
+            case 6:
+                printf("\nThank you for using SmartFDR!\n");
+                break;
+
+            default:
+                printf("\nInvalid choice! Try again.\n");
+        }
+
+    } while (choice != 6);
+
+    return 0;
+}
